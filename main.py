@@ -2,8 +2,8 @@ import sys
 import random
 import math
 from PyQt5.QtWidgets import (QApplication, QWidget, QLabel, QMessageBox, 
-                            QVBoxLayout, QHBoxLayout, QPushButton, QGraphicsDropShadowEffect,
-                            QFrame, QProgressBar)
+                             QVBoxLayout, QHBoxLayout, QPushButton, QGraphicsDropShadowEffect,
+                             QFrame, QProgressBar)
 from PyQt5.QtCore import Qt, QPropertyAnimation, QEasingCurve, QTimer, QRect, QSequentialAnimationGroup, QParallelAnimationGroup
 from PyQt5.QtGui import QCursor, QFont, QColor, QPalette, QLinearGradient, QPainter, QBrush
 
@@ -161,8 +161,11 @@ class AnimatedLabel(QLabel):
         msg.setStyleSheet("""
             QMessageBox {
                 background-color: #2c3e50;
-                color: white;
+                color: white; /* This sets the main QMessageBox color */
                 font-size: 14px;
+            }
+            QMessageBox QLabel { /* Add this rule to explicitly target the message label */
+                color: white;
             }
             QMessageBox QPushButton {
                 background-color: #3498db;
@@ -438,8 +441,11 @@ class EnhancedMainWindow(QWidget):
             QMessageBox {
                 background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
                     stop:0 #2c3e50, stop:1 #34495e);
-                color: white;
+                color: white; /* Applies to the QMessageBox frame */
                 font-size: 14px;
+            }
+            QMessageBox QLabel { /* Explicitly target the QLabel inside QMessageBox */
+                color: white;
             }
             QMessageBox QPushButton {
                 background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
@@ -482,9 +488,12 @@ class EnhancedMainWindow(QWidget):
             QMessageBox {
                 background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
                     stop:0 #34495e, stop:1 #2c3e50);
-                color: white;
+                color: white; /* Applies to the QMessageBox frame */
                 font-size: 16px;
                 font-weight: bold;
+            }
+            QMessageBox QLabel { /* Explicitly target the QLabel inside QMessageBox */
+                color: white;
             }
             QMessageBox QPushButton {
                 background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
