@@ -18,7 +18,7 @@ class AnimatedLabel(QLabel):
         
         # Color schemes - optimized for computer vision (high contrast, distinct hues)
         self.colors = {
-            "primary": {"normal": "#2980b9", "hover": "#3498db", "active": "#5dade2"},
+            "primary": {"normal": "#5B0E2D", "hover": "#470f27", "active": "#300a11"},
             "secondary": {"normal": "#34495e", "hover": "#455a6b", "active": "#607d8b"}
         }
         
