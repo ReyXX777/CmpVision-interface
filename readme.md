@@ -18,3 +18,5 @@
    python main.py
    ```
 
+## Download Latest Release
+📦 [Windows Executable (v1.0)](https://github.com/ReyXX777/CV-interface/releases/latest/download/CV-Interface.exe) • [Release Notes](https://github.com/ReyXX777/CV-interface/releases/tag/CV-Interface)
