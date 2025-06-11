@@ -5,17 +5,22 @@ from PyQt5.QtWidgets import (
     QPushButton, QGraphicsDropShadowEffect, QFrame, QProgressBar, QComboBox,
     QCheckBox, QGroupBox, QRadioButton, QLineEdit, QDateTimeEdit, QSpinBox,
     QSlider, QScrollBar, QTabWidget, QTextEdit, QTableWidget, QStyleFactory,
-    QGridLayout, QSizePolicy
+    QGridLayout, QSizePolicy, QToolButton, QScrollArea
 )
 from PyQt5.QtCore import (
     Qt, QPropertyAnimation, QEasingCurve, QTimer, QRect, QPoint, QMimeData,
     QSequentialAnimationGroup, QParallelAnimationGroup, QDateTime
 )
-from PyQt5.QtGui import QCursor, QFont, QColor, QPalette, QDrag
+from PyQt5.QtGui import QCursor, QFont, QColor, QPalette, QDrag, QIcon
+
 from PyQt5.QtWidgets import QTableWidgetItem
 
 # Import custom UI elements from the ui_elements module
-from ui_elements import AnimatedLabel, StatsWidget, DraggableControlItem # Imported DraggableControlItem
+# IMPORTANT: Ensure CollapsibleSection is imported from ui_elements
+from ui_elements import AnimatedLabel, StatsWidget, DraggableControlItem, CollapsibleSection 
+
+# Import GLOBAL_STYLESHEET from the styles module
+from styles import GLOBAL_STYLESHEET
 
 
 class EnhancedMainWindow(QWidget):
@@ -30,6 +35,10 @@ class EnhancedMainWindow(QWidget):
         self.setGeometry(100, 100, 800, 600)
         
         self.setMinimumSize(600, 500)
+        
+        # Initialize list to keep track of collapsible sections
+        self.collapsible_sections = [] 
+        
         self.setup_ui()
         
         self.original_palette = self.palette()
@@ -42,7 +51,7 @@ class EnhancedMainWindow(QWidget):
         QApplication.setStyle(QStyleFactory.create(style_name))
         QApplication.setPalette(QApplication.style().standardPalette())
         
-        from styles import GLOBAL_STYLESHEET 
+        # Ensure the global stylesheet is reapplied after style change
         QApplication.instance().setStyleSheet(GLOBAL_STYLESHEET)
 
 
@@ -108,25 +117,56 @@ class EnhancedMainWindow(QWidget):
         self.standard_controls_group = self._create_standard_controls_group()
         content_layout.addWidget(self.standard_controls_group, 0, 1, 1, 1)
 
-        # Bottom-Left: Animated Labels Section
-        labels_section = QVBoxLayout()
-        labels_section.setSpacing(15)
+        # Bottom-Left: Collapsible Sections for Animated Labels
+        labels_container_layout = QVBoxLayout()
+        labels_container_layout.setSpacing(10) # Spacing between collapsible sections
         
-        labels_data = [
-            ("🎯 PRIMARY DETECTION", "primary"),
-            ("📊 DATA ANALYSIS", "secondary"), 
-            ("⚙️ VISION SETTINGS", "primary"),
-            ("📈 PERFORMANCE METRICS", "secondary")
+        collapsible_data = [
+            ("🎯 PRIMARY DETECTION", "primary", "This section handles the core object detection algorithms."),
+            ("📊 DATA ANALYSIS", "secondary", "Visualize and analyze processed data from the detection pipeline."), 
+            ("⚙️ VISION SETTINGS", "primary", "Configure camera parameters and vision processing options."),
+            ("📈 PERFORMANCE METRICS", "secondary", "Monitor real-time system performance and accuracy.")
         ]
         
-        self.labels = []
-        for text, color_scheme in labels_data:
-            label = AnimatedLabel(text, color_scheme)
-            self.labels.append(label)
-            labels_section.addWidget(label)
-        
-        labels_section.addStretch(1) 
-        content_layout.addLayout(labels_section, 1, 0, 1, 1)
+        # Use a list to store AnimatedLabel instances within each collapsible section
+        self.animated_labels_in_sections = [] 
+
+        for title, color_scheme, description_text in collapsible_data:
+            content_vbox = QVBoxLayout()
+            content_vbox.setContentsMargins(10, 5, 10, 10) # Padding for content
+
+            # Add the AnimatedLabel
+            animated_label = AnimatedLabel(title, color_scheme)
+            content_vbox.addWidget(animated_label)
+            self.animated_labels_in_sections.append(animated_label) # Keep a reference
+
+            # Add placeholder widgets to demonstrate content
+            description_label = QLabel(f"<i>{description_text}</i>")
+            description_label.setWordWrap(True)
+            content_vbox.addWidget(description_label)
+            
+            if "SETTINGS" in title:
+                slider_label = QLabel("Sensitivity:")
+                slider = QSlider(Qt.Horizontal)
+                slider.setRange(0, 100)
+                slider.setValue(50)
+                content_vbox.addWidget(slider_label)
+                content_vbox.addWidget(slider)
+            elif "METRICS" in title:
+                progress_bar = QProgressBar()
+                progress_bar.setValue(random.randint(40, 90))
+                progress_bar.setFormat("Accuracy: %p%")
+                content_vbox.addWidget(progress_bar)
+                action_btn = QPushButton("Run Report")
+                content_vbox.addWidget(action_btn)
+
+
+            collapsible_section = CollapsibleSection(title, content_vbox, color_scheme, self)
+            labels_container_layout.addWidget(collapsible_section)
+            self.collapsible_sections.append(collapsible_section) # Store reference to section
+
+        labels_container_layout.addStretch(1) # Push sections to the top
+        content_layout.addLayout(labels_container_layout, 1, 0, 1, 1) # Add the container layout to grid
 
         # Bottom-Right: Data View Tab Widget
         self.data_view_tab_widget = self._create_data_view_tab_widget()
@@ -134,40 +174,23 @@ class EnhancedMainWindow(QWidget):
 
         main_layout.addLayout(content_layout)
 
-        # --- Footer Buttons ---
-        button_layout = QHBoxLayout()
-        button_layout.setSpacing(15)
-        
-        close_btn = QPushButton("🚪 EXIT", self)
-        close_btn.setObjectName("ExitButton")
-        close_btn.clicked.connect(self.close)
-        
-        help_btn = QPushButton("💡 HELP", self)
-        help_btn.setObjectName("HelpButton")
-        help_btn.clicked.connect(self.show_enhanced_help)
-        
-        random_btn = QPushButton("🎲 SURPRISE", self)
-        random_btn.setObjectName("RandomButton")
-        random_btn.clicked.connect(self.random_action)
-        
-        button_layout.addStretch()
-        button_layout.addWidget(help_btn)
-        button_layout.addWidget(random_btn)
-        button_layout.addWidget(close_btn)
-        
-        main_layout.addLayout(button_layout)
+        # --- Footer Buttons (Now Collapsible) ---
+        footer_buttons_group = self._create_collapsible_button_group()
+        main_layout.addWidget(footer_buttons_group)
 
 
     def toggle_all_widgets_disabled(self, checked):
         """
         Disables or enables all major interactive widgets in the main window.
+        Updated to correctly handle CollapsibleSection instances.
         """
         self.stats_widget.setDisabled(checked)
         self.standard_controls_group.setDisabled(checked)
         self.data_view_tab_widget.setDisabled(checked)
         
-        for label in self.labels:
-            label.setDisabled(checked)
+        # Now iterate through the collapsible sections to disable them
+        for section in self.collapsible_sections:
+            section.setDisabled(checked)
 
 
     def _create_standard_controls_group(self):
@@ -363,6 +386,80 @@ class EnhancedMainWindow(QWidget):
 
         return tab_widget
 
+    def _create_collapsible_button_group(self):
+        """
+        Creates a collapsible group box for the footer buttons.
+        """
+        collapsible_group = QGroupBox()
+        # Remove internal margins for the group box to make the header look seamless
+        collapsible_group.setContentsMargins(0, 0, 0, 0) 
+
+        # Header for the collapsible section (a QToolButton)
+        self.collapse_button = QToolButton(collapsible_group)
+        self.collapse_button.setObjectName("CollapsibleButton") # For CSS styling
+        self.collapse_button.setText("Control Panel ▶") # Default to collapsed
+        self.collapse_button.setCheckable(True)
+        self.collapse_button.setChecked(False) # Start collapsed (arrow pointing right)
+        self.collapse_button.setToolButtonStyle(Qt.ToolButtonTextBesideIcon) # Icon beside text
+        self.collapse_button.setSizePolicy(
+            QSizePolicy.Expanding, QSizePolicy.Preferred
+        )
+        
+        # We'll rely on CSS for the arrow indicator, but you could set icons here if needed
+        # self.collapse_button.setIcon(QIcon('path/to/arrow_right.png')) # For collapsed state
+
+        # Content for the collapsible section (the actual footer buttons)
+        self.collapsible_content = QWidget()
+        self.collapsible_content.setObjectName("CollapsibleContent") # For potential future styling
+        button_layout = QHBoxLayout(self.collapsible_content)
+        button_layout.setSpacing(15)
+        button_layout.setContentsMargins(10, 10, 10, 10) # Add some padding around buttons
+
+        close_btn = QPushButton("🚪 EXIT", self.collapsible_content)
+        close_btn.setObjectName("ExitButton")
+        close_btn.clicked.connect(self.close)
+        
+        help_btn = QPushButton("💡 HELP", self.collapsible_content)
+        help_btn.setObjectName("HelpButton")
+        help_btn.clicked.connect(self.show_enhanced_help)
+        
+        random_btn = QPushButton("🎲 SURPRISE", self.collapsible_content)
+        random_btn.setObjectName("RandomButton")
+        random_btn.clicked.connect(self.random_action)
+        
+        button_layout.addStretch() # Pushes buttons to the right
+        button_layout.addWidget(help_btn)
+        button_layout.addWidget(random_btn)
+        button_layout.addWidget(close_btn)
+
+        # Main layout for the collapsible group
+        collapsible_layout = QVBoxLayout(collapsible_group)
+        collapsible_layout.setContentsMargins(0, 0, 0, 0) # No margins for the groupbox layout itself
+        collapsible_layout.setSpacing(0) # No spacing between header and content
+        collapsible_layout.addWidget(self.collapse_button) # Add the toggle button
+        collapsible_layout.addWidget(self.collapsible_content) # Add the content widget
+
+        # Connect the collapse button to toggle visibility
+        self.collapse_button.toggled.connect(self._toggle_footer_buttons_visibility)
+
+        # Initially hide the content to start in a collapsed state
+        self.collapsible_content.hide()
+
+        return collapsible_group
+
+    def _toggle_footer_buttons_visibility(self, checked):
+        """
+        Toggles the visibility of the footer buttons and updates the collapse button text.
+        """
+        if checked:
+            # Expanded state
+            self.collapsible_content.show()
+            self.collapse_button.setText("Control Panel ▼") # Down arrow
+        else:
+            # Collapsed state
+            self.collapsible_content.hide()
+            self.collapse_button.setText("Control Panel ▶") # Right arrow
+
 
     def show_enhanced_help(self):
         """
@@ -397,16 +494,14 @@ class EnhancedMainWindow(QWidget):
         """
         Performs a random action within the UI, such as triggering an animation,
         updating a stat, or showing a random system update message.
+        Updated to pulse AnimatedLabels within CollapsibleSections.
         """
         actions = [
             lambda: QMessageBox.information(self, "Random Event", "A cosmic ray just flipped a bit!"),
             lambda: self.style_combo_box.setCurrentIndex(random.randint(0, self.style_combo_box.count() - 1)),
             lambda: self.data_view_tab_widget.setCurrentIndex(random.randint(0, self.data_view_tab_widget.count() - 1)),
             lambda: self.toggle_all_widgets_disabled(not self.disable_widgets_checkbox.isChecked()),
-            lambda: (
-                random_label := random.choice(self.labels),
-                random_label.pulse_animation()
-            )
+            lambda: self._pulse_random_animated_label() # Call a helper method for clarity and correctness
         ]
         
         random.choice(actions)()
@@ -426,3 +521,68 @@ class EnhancedMainWindow(QWidget):
         msg.setWindowTitle("💻 System Update")
         msg.setText(random.choice(system_messages))
         msg.exec_()
+
+    def _pulse_random_animated_label(self):
+        """
+        Helper method to find and pulse a random AnimatedLabel within any
+        of the collapsible sections.
+        """
+        if self.collapsible_sections:
+            random_section = random.choice(self.collapsible_sections)
+            # Iterate through the content layout of the chosen section to find an AnimatedLabel
+            target_label = None
+            for i in range(random_section.content_area.layout().count()):
+                widget = random_section.content_area.layout().itemAt(i).widget()
+                if isinstance(widget, AnimatedLabel):
+                    target_label = widget
+                    break
+            if target_label:
+                target_label.pulse_animation()
+
+
+if __name__ == '__main__':
+    import sys
+    from PIL import Image, ImageDraw
+    import os
+
+    # Function to create simple arrow images
+    def create_arrow_image(filename, direction):
+        img_size = 24
+        img = Image.new('RGBA', (img_size, img_size), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        line_color = (236, 240, 241, 255) # Light grey, matching text color
+
+        if direction == "up":
+            draw.polygon([(img_size/2, 5), (5, img_size-5), (img_size-5, img_size-5)], fill=line_color)
+        elif direction == "down":
+            draw.polygon([(img_size/2, img_size-5), (5, 5), (img_size-5, 5)], fill=line_color)
+        elif direction == "right": # For collapsed state
+            draw.polygon([(img_size-5, img_size/2), (5, 5), (5, img_size-5)], fill=line_color)
+
+        img.save(filename)
+
+    # Create dummy arrow images if they don't exist
+    if not os.path.exists("arrow_up.png"):
+        create_arrow_image("arrow_up.png", "up")
+    if not os.path.exists("arrow_down.png"):
+        create_arrow_image("arrow_down.png", "down")
+    if not os.path.exists("arrow_right.png"): # For collapsed state (pointing right)
+        create_arrow_image("arrow_right.png", "right")
+
+    # Dummy checkbox images
+    if not os.path.exists("unchecked_checkbox.png"):
+        img = Image.new('RGBA', (18, 18), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        draw.rectangle([1, 1, 16, 16], outline=(52, 152, 219), width=2)
+        img.save("unchecked_checkbox.png")
+    if not os.path.exists("checked_checkbox.png"):
+        img = Image.new('RGBA', (18, 18), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        draw.rectangle([1, 1, 16, 16], fill=(52, 152, 219))
+        img.save("checked_checkbox.png")
+
+    app = QApplication(sys.argv)
+    app.setStyleSheet(GLOBAL_STYLESHEET) # Apply the global stylesheet
+    main_window = EnhancedMainWindow()
+    main_window.show()
+    sys.exit(app.exec_())

@@ -1,10 +1,11 @@
 import random
 from PyQt5.QtWidgets import (
     QApplication, QWidget, QLabel, QMessageBox, QVBoxLayout, QHBoxLayout,
-    QPushButton, QGraphicsDropShadowEffect, QFrame, QProgressBar
+    QPushButton, QGraphicsDropShadowEffect, QFrame, QProgressBar, QToolButton, # QToolButton added for CollapsibleSection
+    QSizePolicy, QSlider # Added QSlider as it's mentioned in main_window.py changes as a placeholder
 )
 from PyQt5.QtCore import (
-    Qt, QPropertyAnimation, QEasingCurve, QTimer, QRect, QMimeData, QPoint, # Added QPoint here
+    Qt, QPropertyAnimation, QEasingCurve, QTimer, QRect, QMimeData, QPoint,
     QSequentialAnimationGroup, QParallelAnimationGroup
 )
 from PyQt5.QtGui import QCursor, QFont, QColor, QPalette, QDrag
@@ -98,12 +99,15 @@ class AnimatedLabel(QLabel):
         Temporarily changes the label's background and text color to white/dark
         to create a quick 'flash' effect.
         """
+        # The actual styling for color_scheme properties is handled in the main stylesheet.
+        # This function overrides it for a quick flash.
         self.setStyleSheet("""
             AnimatedLabel {
                 background-color: #ffffff;
                 color: #2c3e50;
             }
         """)
+        # After a short delay, clear the inline stylesheet to revert to the main stylesheet
         QTimer.singleShot(150, lambda: self.setStyleSheet(""))
 
     def pulse_animation(self):
@@ -147,7 +151,7 @@ class AnimatedLabel(QLabel):
         if self.click_count >= 10:
             messages.append(f"🏆 EXPERT OPERATOR! {self.click_count} operations!")
             
-        msg = QMessageBox(self)
+        msg = QMessageBox(self.parentWidget()) # Use parentWidget for QMessageBox to ensure correct parenting
         msg.setWindowTitle("Dynamic Response")
         msg.setText(random.choice(messages))
         msg.exec_()
@@ -249,3 +253,106 @@ class DraggableControlItem(QFrame):
         self.style().unpolish(self)
         self.style().polish(self)
 
+
+class CollapsibleSection(QWidget):
+    """
+    A collapsible section widget that includes a header (QToolButton)
+    and a content area (QWidget) that can be expanded or collapsed.
+    """
+    def __init__(self, title="Section", content_layout=None, color_scheme="primary", parent=None):
+        super().__init__(parent)
+        self.toggle_animation = QPropertyAnimation()
+        self.content_collapsed_height = 0 # Will be calculated once content is set
+
+        self.main_layout = QVBoxLayout(self)
+        self.main_layout.setContentsMargins(0, 0, 0, 0)
+        self.main_layout.setSpacing(0)
+
+        self._build_header(title, color_scheme)
+        self._build_content(content_layout)
+
+        # Connect header button to toggle function
+        self.toggle_button.clicked.connect(self.toggle_content)
+        self.set_collapsed(True) # Start collapsed by default
+
+    def _build_header(self, title, color_scheme):
+        """
+        Builds the header section with a QToolButton.
+        """
+        self.header_frame = QFrame(self)
+        self.header_frame.setProperty("color_scheme", color_scheme)
+        self.header_frame.setObjectName("CollapsibleSectionHeader") # For stylesheet targeting
+        header_layout = QHBoxLayout(self.header_frame)
+        header_layout.setContentsMargins(5, 5, 5, 5)
+
+        self.toggle_button = QToolButton(self.header_frame)
+        self.toggle_button.setText(title)
+        self.toggle_button.setFont(QFont('Segoe UI', 12, QFont.Bold))
+        self.toggle_button.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.toggle_button.setArrowType(Qt.RightArrow)
+        self.toggle_button.setStyleSheet("QToolButton { border: none; }") # Remove button border
+        self.toggle_button.setCursor(QCursor(Qt.PointingHandCursor))
+
+        header_layout.addWidget(self.toggle_button)
+        header_layout.addStretch()
+
+        self.main_layout.addWidget(self.header_frame)
+
+    def _build_content(self, content_layout):
+        """
+        Builds the content section.
+        """
+        self.content_area = QWidget(self)
+        self.content_area.setLayout(content_layout) # Assign the provided content layout
+        self.content_area.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.content_area.setObjectName("CollapsibleSectionContent") # For stylesheet targeting
+
+        self.main_layout.addWidget(self.content_area)
+
+    def set_collapsed(self, collapsed):
+        """
+        Sets the collapsed state of the section.
+        """
+        self.content_area.setVisible(not collapsed)
+        if collapsed:
+            self.toggle_button.setArrowType(Qt.RightArrow)
+            self.content_area.setFixedHeight(0) # Hide content when collapsed
+        else:
+            self.toggle_button.setArrowType(Qt.DownArrow)
+            self.content_area.setFixedHeight(self.content_area.sizeHint().height()) # Restore content height
+
+    def toggle_content(self):
+        """
+        Toggles the visibility of the content area with an animation.
+        """
+        start_height = self.content_area.height()
+        target_height = 0
+
+        if self.content_area.height() == 0:  # If currently collapsed, expand
+            target_height = self.content_area.sizeHint().height()
+            self.toggle_button.setArrowType(Qt.DownArrow)
+        else:  # If currently expanded, collapse
+            self.toggle_button.setArrowType(Qt.RightArrow)
+
+        self.toggle_animation = QPropertyAnimation(self.content_area, b"maximumHeight")
+        self.toggle_animation.setDuration(300)
+        self.toggle_animation.setStartValue(start_height)
+        self.toggle_animation.setEndValue(target_height)
+        self.toggle_animation.setEasingCurve(QEasingCurve.InOutQuad)
+        self.toggle_animation.finished.connect(lambda: self.content_area.setVisible(target_height > 0)) # Hide only after animation
+        self.toggle_animation.start()
+
+    def setDisabled(self, disabled):
+        """
+        Overrides setDisabled to disable both the header and content.
+        """
+        super().setDisabled(disabled)
+        # You might want to visually indicate disabled state, e.g.,
+        if disabled:
+            self.setProperty("is_disabled", "true")
+        else:
+            self.setProperty("is_disabled", "false")
+        self.style().unpolish(self)
+        self.style().polish(self)
+        # Also disable interaction on the toggle button
+        self.toggle_button.setDisabled(disabled)
